@@ -1,0 +1,4 @@
+#!/bin/sh
+runtime=/var/lib/culvert/runtime
+export CULVERT_HELPER=/var/lib/culvert/culvert-helper
+exec $runtime/loader --inhibit-cache --library-path $runtime $runtime/helper

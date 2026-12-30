@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Culvert
+Comment=Turn OpenVPN and WireGuard connections on and off
+Exec=culvert %F
+Icon=io.github.mouhand_kaddo.Culvert
+Categories=Network;GTK;
+Keywords=vpn;openvpn;ovpn;wireguard;dns;
+MimeType=application/x-openvpn-profile;
+StartupNotify=true

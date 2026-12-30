@@ -1,0 +1,10 @@
+[package]
+name = "culvert-core"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]

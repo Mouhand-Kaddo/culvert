@@ -1,0 +1,78 @@
+id: io.github.mouhand_kaddo.Culvert
+runtime: org.gnome.Platform
+runtime-version: '51'
+sdk: org.gnome.Sdk
+sdk-extensions:
+  - org.freedesktop.Sdk.Extension.rust-stable
+command: culvert
+finish-args:
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --share=ipc
+  - --device=dri
+  - --talk-name=org.freedesktop.secrets
+  - --talk-name=org.freedesktop.Flatpak
+  - --talk-name=org.kde.StatusNotifierWatcher
+cleanup:
+  - /include
+  - /lib/*.a
+  - /lib/*.la
+  - /lib/pkgconfig
+  - /share/aclocal
+  - /share/doc
+  - /share/man
+  - /sbin
+modules:
+  - name: lzo
+    config-opts:
+      - --enable-shared
+      - --disable-static
+    sources:
+      - type: archive
+        url: https://www.oberhumer.com/opensource/lzo/download/lzo-2.10.tar.gz
+        sha256: c0f892943208266f9b6543b3ae308fab6284c5c90e627931446fb49b4221a072
+
+  - name: libcap-ng
+    config-opts:
+      - --without-python3
+      - --disable-static
+    sources:
+      - type: archive
+        url: https://github.com/stevegrubb/libcap-ng/archive/refs/tags/v0.8.5.tar.gz
+        sha256: e4be07fdd234f10b866433f224d183626003c65634ed0552b02e654a380244c2
+      - type: shell
+        commands:
+          - ./autogen.sh
+
+  - name: openvpn
+    config-opts:
+      - --disable-dco
+      - --disable-plugins
+      - --disable-unit-tests
+    sources:
+      - type: archive
+        url: https://swupdate.openvpn.org/community/releases/openvpn-2.7.10.tar.gz
+        sha256: 0584613ade97a5ab67bf3e7b99feaaf6a70d50f8a2600a66cc32ed2458d64d63
+
+  - name: culvert
+    buildsystem: simple
+    build-options:
+      append-path: /usr/lib/sdk/rust-stable/bin
+      env:
+        CARGO_HOME: /run/build/culvert/cargo
+        CARGO_NET_OFFLINE: 'true'
+    build-commands:
+      - cargo build --release --locked -p culvert -p culvert-helper
+      - install -Dm 755 target/release/culvert -t /app/bin
+      - flatpak/collect-runtime.sh /app/libexec/culvert/runtime target/release/culvert-helper
+      - install -Dm 755 flatpak/culvert-helper flatpak/start.sh flatpak/set-up.sh -t /app/libexec/culvert
+      - install -Dm 644 flatpak/connect.policy flatpak/connect.rules -t /app/libexec/culvert
+      - cd /app/libexec/culvert && find . -type f -exec sha256sum {} + | sort -k 2 | sha256sum > version
+      - install -Dm 644 data/$FLATPAK_ID.desktop -t /app/share/applications
+      - install -Dm 644 data/$FLATPAK_ID.svg data/$FLATPAK_ID-off.svg -t /app/share/icons/hicolor/scalable/apps
+      - install -Dm 644 data/$FLATPAK_ID.metainfo.xml -t /app/share/metainfo
+    sources:
+      - type: archive
+        path: build/culvert.tar.gz
+        strip-components: 0
+      - build/cargo-sources.json

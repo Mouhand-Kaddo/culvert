@@ -1,0 +1,15 @@
+[package]
+name = "culvert-helper"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+culvert-core = { path = "../core" }
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+signal-hook = "0.4.7"
+socket2 = { version = "0.6.7", features = ["all"] }

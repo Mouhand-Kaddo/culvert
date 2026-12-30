@@ -1,0 +1,7 @@
+polkit.addRule(function (action, subject) {
+    const isCulvert = action.id === "org.freedesktop.policykit.exec"
+        && action.lookup("program") === "/var/lib/culvert/culvert-helper";
+    if (isCulvert && subject.local && subject.active) {
+        return polkit.Result.YES;
+    }
+});

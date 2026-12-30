@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.mouhand_kaddo.Culvert</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>LicenseRef-proprietary</project_license>
+  <name>Culvert</name>
+  <summary>Turn OpenVPN and WireGuard connections on and off</summary>
+  <developer id="io.github.mouhand_kaddo">
+    <name>Mouhand Kaddo</name>
+  </developer>
+  <description>
+    <p>Add the VPN file you were given, then turn it on with a switch. Names inside the VPN and normal websites sort themselves out.</p>
+    <ul>
+      <li>Keeps every version of a file, so you can switch back</li>
+      <li>Can send everything through the company VPN</li>
+      <li>Explains problems in plain sentences</li>
+    </ul>
+  </description>
+  <launchable type="desktop-id">io.github.mouhand_kaddo.Culvert.desktop</launchable>
+  <content_rating type="oars-1.1"/>
+  <releases>
+    <release version="0.1.0" date="2026-12-30"/>
+  </releases>
+</component>
