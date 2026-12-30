@@ -11,6 +11,9 @@ elif command -v dnf; then
 elif command -v pacman; then
     sudo pacman -Syu --noconfirm --needed flatpak curl python polkit
 fi
+systemctl --user daemon-reload
+systemctl --user start dbus.socket || true
+export DBUS_SESSION_BUS_ADDRESS=unix:path=$XDG_RUNTIME_DIR/bus
 flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
 flatpak install --user -y --noninteractive "$HOME/Culvert.flatpak"
 

@@ -34,10 +34,21 @@ clean_file() {
     "$root/target/release/examples/prepare" "$work/files/raw-$2" > "$work/files/$2"
 }
 
+wait_for_desktop_user() {
+    local question='loginctl show-session "$(loginctl show-user sam --property=Display --value)" --property=Remote --value'
+    for _ in $(seq 60); do
+        [ "$("$machine" run "$1" "$question")" = no ] && return
+        sleep 1
+    done
+    echo "nobody signed in at the computer" >&2
+    return 1
+}
+
 check() {
     local name=$1 port=$2 image=$work/$1.qcow2
     [ -e "$image" ] || { curl -sfL --retry 3 -o "$image.part" "${images[$name]}" && mv "$image.part" "$image"; }
     "$machine" start "$image" "test-$name" "$port" 1536
+    wait_for_desktop_user "$port"
     "$machine" run "$port" mkdir -p vpns
     clean_file login.ovpn "$name.ovpn" && "$machine" copy "$port" "$work/files/$name.ovpn" "vpns/Demo office.ovpn"
     clean_file "wireguard-$name.conf" "$name.conf" && "$machine" copy "$port" "$work/files/$name.conf" "vpns/Demo WireGuard.conf"

@@ -12,14 +12,15 @@ A simple Linux app for OpenVPN and WireGuard. Add the `.ovpn` or `.conf` file yo
 
 ## Install on any Linux system
 
-The Flatpak needs no other packages, because it brings its own OpenVPN:
+Download [Culvert.flatpak](https://github.com/Mouhand-Kaddo/culvert/releases/latest/download/Culvert.flatpak), then open it with your software app or run:
 
 ```bash
-flatpak/build.sh
-flatpak install --user dist/Culvert.flatpak
+flatpak install --user Culvert.flatpak
 ```
 
-Building it needs `flatpak-builder`. The first time you turn a VPN on, your system asks for an administrator password. That puts the part that changes the network in `/var/lib/culvert`. Removing the app leaves that part behind; delete it with:
+It brings its own OpenVPN. You need [Flatpak](https://flatpak.org/setup/), which many systems already have, and a 64-bit Intel or AMD computer.
+
+The first time you turn a VPN on, your system asks for an administrator password. That puts the part that changes the network in `/var/lib/culvert`. Removing the app leaves that part behind; delete it with:
 
 ```bash
 sudo rm -rf /var/lib/culvert /usr/share/polkit-1/actions/io.github.mouhand_kaddo.Culvert.flatpak.policy /etc/polkit-1/rules.d/49-io.github.mouhand_kaddo.Culvert.flatpak.rules
@@ -87,6 +88,7 @@ make integration  # real OpenVPN and WireGuard servers and six Linux setups in D
 tests/distros/run.sh  # the Flatpak on five real Linux systems in virtual machines
 make tour         # clicks through the app on a virtual display and saves pictures
 make keyring      # saving sign-ins, with a throwaway keyring
+flatpak/build.sh  # builds dist/Culvert.flatpak, needs flatpak-builder
 demo/start.sh     # a local VPN to try the app with
 ```
 

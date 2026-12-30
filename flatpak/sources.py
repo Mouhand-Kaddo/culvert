@@ -1,13 +1,23 @@
-"""Lists the crates in Cargo.lock as flatpak-builder sources, so the build needs no network."""
+"""Lists Culvert's code and the crates in Cargo.lock as flatpak-builder sources.
 
+The build then needs no network, and the checksum makes it notice changed code.
+"""
+
+import hashlib
 import json
 import sys
 import tomllib
 from pathlib import Path
 
 VENDOR = "cargo/vendor"
+code = Path(sys.argv[2])
 packages = tomllib.loads(Path(sys.argv[1]).read_text())["package"]
-sources = []
+sources = [{
+    "type": "archive",
+    "path": str(code.resolve()),
+    "sha256": hashlib.sha256(code.read_bytes()).hexdigest(),
+    "strip-components": 0,
+}]
 for package in packages:
     if "source" not in package:
         continue

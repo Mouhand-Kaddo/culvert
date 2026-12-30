@@ -27,7 +27,7 @@ use signal_hook::consts::{SIGHUP, SIGINT, SIGTERM};
 use crate::events::send;
 use crate::input::Input;
 
-const RUN_DIRECTORY: &str = "/run/culvert";
+pub const RUN_DIRECTORY: &str = "/run/culvert";
 pub const SAFE_PATH: &str = "/usr/sbin:/usr/bin:/sbin:/bin:/run/current-system/sw/bin";
 
 /// The command that starts this helper. The Flatpak app starts it through a script that names itself.
@@ -58,6 +58,7 @@ fn serve() -> io::Result<()> {
         send(json!({"event": "problem", "code": "busy", "detail": ""}));
         return Ok(());
     };
+    let _ = dns::Shortcut::system().restore();
     let _ = dns::ResolvConf::system().remove();
     wireguard::remove_device();
     let (sender, inputs) = mpsc::channel();

@@ -1,15 +1,19 @@
 //! The two ways to change DNS on Linux, and the test question that decides what to change.
 
+use std::ffi::OsStr;
 use std::fs::{self, Permissions};
 use std::io::{self, ErrorKind};
 use std::net::{Ipv4Addr, Ipv6Addr, SocketAddr, UdpSocket};
-use std::os::unix::fs::PermissionsExt;
+use std::os::unix::ffi::OsStrExt;
+use std::os::unix::fs::{PermissionsExt, symlink};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
 use std::time::Duration;
 
 use culvert_core::names::{Answers, Offer, Plan, Server, unique};
 use socket2::SockRef;
+
+use crate::RUN_DIRECTORY;
 
 const RESOLV_CONF: &str = "/etc/resolv.conf";
 const RESOLVED_DIRECTORY: &str = "/run/systemd/resolve/";
@@ -52,6 +56,7 @@ pub fn choose_backend(device: &str) -> Box<dyn Backend> {
     if Resolved::is_available() {
         Box::new(Resolved {
             device: device.into(),
+            shortcut: Shortcut::system(),
         })
     } else {
         Box::new(ResolvConf::system())
@@ -61,6 +66,60 @@ pub fn choose_backend(device: &str) -> Box<dyn Backend> {
 /// systemd-resolved, which keeps DNS servers per network device.
 struct Resolved {
     device: String,
+    shortcut: Shortcut,
+}
+
+/// On some systems, such as Debian 12, /etc/resolv.conf links to a plain list of every DNS server.
+/// Programs then ask the first one only, so while a VPN is on the link leads to systemd-resolved instead.
+pub struct Shortcut {
+    link: PathBuf,
+    plain_list: PathBuf,
+    service: PathBuf,
+    saved: PathBuf,
+}
+
+impl Shortcut {
+    pub fn system() -> Self {
+        let resolved = Path::new(RESOLVED_DIRECTORY);
+        Self {
+            link: RESOLV_CONF.into(),
+            plain_list: resolved.join("resolv.conf"),
+            service: resolved.join("stub-resolv.conf"),
+            saved: Path::new(RUN_DIRECTORY).join("resolv-conf-link"),
+        }
+    }
+
+    fn leads_to_plain_list(&self) -> bool {
+        self.link.is_symlink()
+            && fs::canonicalize(&self.link).is_ok_and(|path| path == self.plain_list)
+    }
+
+    fn replace(&self, target: &Path) -> io::Result<()> {
+        let fresh = self.link.with_extension("culvert");
+        let _ = fs::remove_file(&fresh);
+        symlink(target, &fresh)?;
+        fs::rename(&fresh, &self.link)
+    }
+
+    fn lead_to_service(&self) -> io::Result<()> {
+        if !self.leads_to_plain_list() || !self.service.exists() {
+            return Ok(());
+        }
+        let original = fs::read_link(&self.link)?;
+        fs::write(&self.saved, original.as_os_str().as_bytes())?;
+        self.replace(&self.service)
+    }
+
+    pub fn restore(&self) -> io::Result<()> {
+        let Ok(original) = fs::read(&self.saved) else {
+            return Ok(());
+        };
+        let is_ours = fs::read_link(&self.link).is_ok_and(|target| target == self.service);
+        if is_ours {
+            self.replace(Path::new(OsStr::from_bytes(&original)))?;
+        }
+        fs::remove_file(&self.saved)
+    }
 }
 
 impl Resolved {
@@ -133,19 +192,22 @@ impl Backend for Resolved {
         for optional in ["dnssec", "dnsovertls"] {
             let _ = self.set(optional, &["no".into()]);
         }
+        self.shortcut.lead_to_service()?;
         run("resolvectl", &["flush-caches"]).map(drop)
     }
 
     fn is_in_place(&self, offer: &Offer) -> bool {
         let current = output_of("resolvectl", &["dns", &self.device]);
         let current: Vec<&str> = current.split_whitespace().collect();
-        offer
-            .servers
-            .iter()
-            .all(|server| current.contains(&server.to_string().as_str()))
+        !self.shortcut.leads_to_plain_list()
+            && offer
+                .servers
+                .iter()
+                .all(|server| current.contains(&server.to_string().as_str()))
     }
 
     fn remove(&mut self) -> io::Result<()> {
+        self.shortcut.restore()?;
         run("resolvectl", &["revert", &self.device])?;
         run("resolvectl", &["flush-caches"]).map(drop)
     }
@@ -385,6 +447,33 @@ pub fn internet_path(device: &str) -> InternetPath {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_shortcut_is_put_back_exactly() {
+        let folder = std::env::temp_dir().join(format!("culvert-shortcut-{}", std::process::id()));
+        fs::create_dir_all(&folder).unwrap();
+        let folder = fs::canonicalize(folder).unwrap();
+        let shortcut = Shortcut {
+            link: folder.join("link.conf"),
+            plain_list: folder.join("plain.conf"),
+            service: folder.join("service.conf"),
+            saved: folder.join("saved"),
+        };
+        for file in [&shortcut.plain_list, &shortcut.service] {
+            fs::write(file, "").unwrap();
+        }
+        symlink("./plain.conf", &shortcut.link).unwrap();
+        shortcut.lead_to_service().unwrap();
+        shortcut.lead_to_service().unwrap();
+        assert_eq!(fs::read_link(&shortcut.link).unwrap(), shortcut.service);
+        shortcut.restore().unwrap();
+        shortcut.restore().unwrap();
+        assert_eq!(
+            fs::read_link(&shortcut.link).unwrap(),
+            Path::new("./plain.conf")
+        );
+        fs::remove_dir_all(&folder).unwrap();
+    }
 
     #[test]
     fn the_original_resolv_conf_comes_back() {

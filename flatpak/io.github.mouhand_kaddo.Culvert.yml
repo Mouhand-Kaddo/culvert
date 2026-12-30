@@ -72,7 +72,4 @@ modules:
       - install -Dm 644 data/$FLATPAK_ID.svg data/$FLATPAK_ID-off.svg -t /app/share/icons/hicolor/scalable/apps
       - install -Dm 644 data/$FLATPAK_ID.metainfo.xml -t /app/share/metainfo
     sources:
-      - type: archive
-        path: build/culvert.tar.gz
-        strip-components: 0
-      - build/cargo-sources.json
+      - build/sources.json
